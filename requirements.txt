@@ -3,3 +3,4 @@ pandas
 plotly>=5.18
 scipy>=1.11
 numpy
+openpyxl>=3.1
