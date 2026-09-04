@@ -1,132 +1,101 @@
 # Relatório de aderência — E1 (Vieira, Zaiat & Foresti, 1997)
 
-*Gerado em 2026-09-04 16:37 · versão do código testada: `4734a4c` · ferramenta: identificação automática de modelos cinéticos (ordem zero, primeira ordem, Monod).*
+*Gerado em 2026-09-04 17:24 · código testado: `4152a43` · ferramenta: identificação automática de modelos cinéticos (ordem zero, 1ª ordem, Monod).*
 
-> **Origem dos dados.** As 5 séries provêm dos polinômios de 2º grau publicados na Tabela 2 do artigo (S_b(t), mgDQO/L), avaliados em duas variantes: **A** (t = 0, 3, 6, 9, 12 h; 5 pontos, amostragem original) e **B** (t = 0…12 h; 13 pontos). Por serem um ajuste já publicado, os pontos são mais suaves que a medição bruta — o teste é, portanto, **favorável à ferramenta**; a digitalização da Figura 2 do artigo fica como refinamento recomendado.
+> **Origem dos dados.** Três variantes por porta: **A** (polinômio publicado, t = 0,3,6,9,12 h), **B** (polinômio, t = 0…12 h) e **C** (pontos experimentais digitalizados da Figura 2 via WebPlotDigitizer). A e B são um ajuste já suavizado; **C é a única que confronta a ferramenta com o dado experimental real.**
 
-## 1. Seleção de modelo
+## 0. Validação da digitalização (variante C)
 
-Esperado (DADOS_ESTUDOS.md): **Monod ou primeira ordem**; ordem zero seria falha.
+Critério (DIGITALIZACAO_FIGURA2.md): âncora em t≈0 a menos de 5 % da Tabela 1, série decrescente, 4–10 pontos.
 
-| Porta | Var | Esperado | Obtido | ΔAIC p/ 2º | Conclusiva (ΔAIC>2) | AIC/AICc/BIC concordam |
+| Porta | t≈0 | C(t≈0) | Tabela 1 | Desvio | Decrescente | Válida |
 |---|---|---|---|---|---|---|
-| I | A | Monod/1ª ordem | Monod | 30.95 | sim | sim |
-| I | B | Monod/1ª ordem | Monod | 79.94 | sim | sim |
-| II | A | Monod/1ª ordem | Monod | 30.87 | sim | sim |
-| II | B | Monod/1ª ordem | Monod | 79.71 | sim | sim |
-| III | A | Monod/1ª ordem | Monod | 27.77 | sim | sim |
-| III | B | Monod/1ª ordem | Monod | 72.02 | sim | sim |
-| IV | A | Monod/1ª ordem | Monod | 31.66 | sim | sim |
-| IV | B | Monod/1ª ordem | Monod | 81.70 | sim | sim |
-| V | A | Monod/1ª ordem | Monod | 46.51 | sim | sim |
-| V | B | Monod/1ª ordem | Monod | 119.79 | sim | sim |
+| I | +0.14 | 2091.9 | 2090 | +0.1 % | sim | ✅ |
+| II | +0.05 | 581.6 | 582 | -0.1 % | sim | ✅ |
+| III | -0.05 | 206.6 | 206 | +0.3 % | sim | ✅ |
+| IV | +0.16 | 106.3 | 108 | -1.6 % | sim | ✅ |
+| V | +0.11 | 64.8 | 55 | +17.8 % | NÃO | ❌ |
 
-## 2. Qualidade do ajuste (modelo selecionado)
+**Porta V reprovada** (âncora +17,8 %, série crescente → erro de calibração dos eixos). Excluída da variante C — o que também está de acordo com a recomendação dos autores de excluir a Porta V da modelagem cinética. Variante C segue com **Portas I–IV**.
 
-| Porta | Var | R² (classe) | RMSE | nRMSE % (classe) | MAE | nMAE % | MAPE % (classe) |
-|---|---|---|---|---|---|---|---|
-| I | A | 1.0000 (Excelente) | 1.00 | 0.07 (Excelente) | 0.81 | 0.05 | 0.07 (Excelente) |
-| I | B | 1.0000 (Excelente) | 0.96 | 0.07 (Excelente) | 0.83 | 0.06 | 0.06 (Excelente) |
-| II | A | 1.0000 (Excelente) | 0.25 | 0.06 (Excelente) | 0.20 | 0.05 | 0.06 (Excelente) |
-| II | B | 1.0000 (Excelente) | 0.24 | 0.06 (Excelente) | 0.21 | 0.05 | 0.06 (Excelente) |
-| III | A | 1.0000 (Excelente) | 0.18 | 0.14 (Excelente) | 0.15 | 0.11 | 0.14 (Excelente) |
-| III | B | 1.0000 (Excelente) | 0.17 | 0.13 (Excelente) | 0.15 | 0.12 | 0.14 (Excelente) |
-| IV | A | 1.0000 (Excelente) | 0.04 | 0.05 (Excelente) | 0.03 | 0.04 | 0.04 (Excelente) |
-| IV | B | 1.0000 (Excelente) | 0.04 | 0.05 (Excelente) | 0.03 | 0.04 | 0.04 (Excelente) |
-| V | A | 1.0000 (Excelente) | 0.00 | 0.00 (Excelente) | 0.00 | 0.00 | 0.00 (Excelente) |
-| V | B | 1.0000 (Excelente) | 0.00 | 0.00 (Excelente) | 0.00 | 0.00 | 0.00 (Excelente) |
+## 1. Comparativo A × B × C (Portas I–IV)
 
-*Nota: R² próximo de 1,000 reflete o uso do polinômio suavizado; o R² publicado pelos autores (do ajuste aos pontos reais) é menor — ver seção 3.*
+| Porta | Var | Modelo sel. | ΔAIC p/ 2º | Conclusiva | R² | nRMSE % | ERP parâmetros | Durbin-Watson | Shapiro p |
+|---|---|---|---|---|---|---|---|---|---|
+| I | A | Monod | 30.95 | sim | 1.0000 | 0.07 | kmax +29%, Ks +38% | 2.34* | 0.945* |
+| I | B | Monod | 79.94 | sim | 1.0000 | 0.07 | kmax +31%, Ks +40% | 0.46 | 0.489 |
+| I | C | Primeira Ordem | 2.25 | sim | 0.9758 | 5.35 | k1 +7% | 2.95* | 0.146* |
+| II | A | Monod | 30.87 | sim | 1.0000 | 0.06 | kmax -2%, Ks +1% | 2.34* | 0.922* |
+| II | B | Monod | 79.71 | sim | 1.0000 | 0.06 | kmax -1%, Ks +3% | 0.47 | 0.469 |
+| II | C | Primeira Ordem | 3.28 | sim | 0.9987 | 1.04 | k1 -12% | 2.33* | 0.472* |
+| III | A | Monod | 27.77 | sim | 1.0000 | 0.14 | kmax -11%, Ks -5% | 2.35* | 0.922* |
+| III | B | Monod | 72.02 | sim | 1.0000 | 0.13 | kmax -9%, Ks -2% | 0.46 | 0.533 |
+| III | C | Primeira Ordem | 4.66 | sim | 0.9875 | 3.88 | k1 +14% | 3.60* | 0.289* |
+| IV | A | Monod | 31.66 | sim | 1.0000 | 0.05 | kmax -2%, Ks +2% | 2.34* | 0.921* |
+| IV | B | Monod | 81.70 | sim | 1.0000 | 0.05 | kmax -2%, Ks +4% | 0.47 | 0.450 |
+| IV | C | Primeira Ordem | 8.88 | sim | 0.9997 | 0.36 | k1 -16% | 1.51* | 0.973* |
 
-## 3. Concordância com os parâmetros publicados
+*`*` = n < 8, poder estatístico insuficiente (Shapiro/Durbin-Watson não conclusivos).*
 
-Referência convertida para base volumétrica (X = 912 mg VSS/L). Tolerância de projeto: ±15 % (k_max, k₁) pela variação da biomassa (848–1052 mg VSS/L); classe por |ERP|: <10 % excelente, <20 % aceitável, ≥20 % insatisfatório.
+## 2. Análise
 
-| Porta | Var | R² ferramenta | R² publicado | Parâmetro | Publicado | Estimado | ERP % | Classe |
-|---|---|---|---|---|---|---|---|---|
-| I | A | 1.0000 | 0.9545 | kmax | 183.3 | 237.1 | +29.4 | insatisfatório |
-| | | | | Ks | 1221 | 1681 | +37.7 | insatisfatório |
-| I | B | 1.0000 | 0.9545 | kmax | 183.3 | 239.4 | +30.6 | insatisfatório |
-| | | | | Ks | 1221 | 1714 | +40.4 | insatisfatório |
-| II | A | 1.0000 | 0.9980 | kmax | 55.6 | 54.41 | -2.1 | excelente |
-| | | | | Ks | 394 | 397.4 | +0.9 | excelente |
-| II | B | 1.0000 | 0.9980 | kmax | 55.6 | 54.96 | -1.2 | excelente |
-| | | | | Ks | 394 | 406.1 | +3.1 | excelente |
-| III | A | 1.0000 | 0.9526 | kmax | 25.5 | 22.78 | -10.7 | aceitável |
-| | | | | Ks | 131 | 124.4 | -5.0 | excelente |
-| III | B | 1.0000 | 0.9526 | kmax | 25.5 | 23.08 | -9.5 | excelente |
-| | | | | Ks | 131 | 128.1 | -2.2 | excelente |
-| IV | A | 1.0000 | 0.9980 | kmax | 10 | 9.753 | -2.5 | excelente |
-| | | | | Ks | 75 | 76.83 | +2.4 | excelente |
-| IV | B | 1.0000 | 0.9980 | kmax | 10 | 9.841 | -1.6 | excelente |
-| | | | | Ks | 75 | 78.32 | +4.4 | excelente |
-| V | A | 1.0000 | 0.9960 | kmax | 1.8 | 1.584 | -12.0 | aceitável |
-| | | | | Ks | 49 | 53.88 | +10.0 | excelente |
-| V | B | 1.0000 | 0.9960 | kmax | 1.8 | 1.587 | -11.8 | aceitável |
-| | | | | Ks | 49 | 54.08 | +10.4 | aceitável |
+### 2.1 Discriminação real de modelo (A/B vs C)
 
-## 4. Análise de resíduos (modelo selecionado)
+Em **A e B** (polinômio suavizado) a ferramenta seleciona **Monod** nas cinco portas, com ΔAIC de ~28 a ~120 sobre o 2º colocado. Em **C** (dado experimental) o modelo selecionado passa a ser **primeira ordem** nas quatro portas, com ΔAIC de apenas 2.2 (I), 3.3 (II), 4.7 (III) e 8.9 (IV). **O vencedor mudou** — o que confirma a hipótese de que, com dados lisos, a flexibilidade de três parâmetros do Monod era favorecida artificialmente. É um achado relevante, **reportado, não corrigido**. Observa-se ainda que na Porta I o ΔAIC em C (2,2) fica no limite: seleção pouco conclusiva, muito mais honesta que os ΔAIC de A/B.
 
-![resíduo × tempo](figuras/e1_residuo_t_20260904.png)
+### 2.2 Interpretabilidade dos testes de resíduo (só em C)
 
-![resíduo × predito](figuras/e1_residuo_predito_20260904.png)
+Em A/B o resíduo é a diferença **determinística** entre uma parábola e uma curva cinética — autocorrelação ali é artefato de construção. Isso aparece com clareza no teste agrupado: o **pool da variante B** (n = 65) tem Shapiro-Wilk p = 0.001 → **rejeita normalidade** (desvio estrutural). Já o **pool da variante C** (n = 20) tem p = 0.391 → **não rejeita normalidade**: os resíduos de C comportam-se como ruído aleatório real, como esperado de dado experimental. Por isso o veredito de aderência (seção 3) usa **C como referência**.
 
-| Porta | Var | Média | Desvio | Shapiro-Wilk p | Durbin-Watson | Observação |
+### 2.3 Porta I — separando reconstrução de identificabilidade
+
+A Porta I foi a de pior ERP em A/B (Monod: kmax +29 %/+31 %, Ks +38 %/+40 %). Forçando **Monod também em C**, o erro **não cai — sobe** (kmax +69 %, Ks +71 %). Logo a causa **não é a reconstrução do polinômio** (cujo R = 0,979 é o menor do artigo), e sim a **identificabilidade intrínseca do Monod** quando S ≫ Ks (kmax e Ks se compensam). Na prática, porém, com o dado real a ferramenta **seleciona primeira ordem** para a Porta I, cujo k₁ tem ERP de apenas +7 % — resultado adequado.
+
+## 3. Veredito de aderência (§6.5) — referência: variante C
+
+Critérios simultâneos: modelo esperado (Monod ou 1ª ordem) · R² > 0,95 · nRMSE < 10 % · |ERP| < 20 % · Shapiro p > 0,05 (ou poder insuf.) · Durbin-Watson ∈ [1,5; 2,5] (ou poder insuf.).
+
+| Porta | Aderente (C)? | Critério(s) que falharam | Modelo | R² | nRMSE % | ERP |
 |---|---|---|---|---|---|---|
-| I | A | -0.136 | 1.110 | 0.945 | 2.344 | poder insuficiente (n<8) |
-| I | B | -0.187 | 0.985 | 0.489 | 0.458 | autocorrelação positiva |
-| II | A | -0.035 | 0.275 | 0.922 | 2.342 | poder insuficiente (n<8) |
-| II | B | -0.046 | 0.243 | 0.469 | 0.469 | autocorrelação positiva |
-| III | A | -0.025 | 0.201 | 0.922 | 2.348 | poder insuficiente (n<8) |
-| III | B | -0.034 | 0.177 | 0.533 | 0.464 | autocorrelação positiva |
-| IV | A | -0.005 | 0.042 | 0.921 | 2.341 | poder insuficiente (n<8) |
-| IV | B | -0.007 | 0.037 | 0.450 | 0.469 | autocorrelação positiva |
-| V | A | -0.000 | 0.000 | 0.892 | 2.330 | poder insuficiente (n<8) |
-| V | B | -0.000 | 0.000 | 0.374 | 0.470 | autocorrelação positiva |
+| I | ✅ sim | — | Primeira Ordem | 0.9758 | 5.35 | k1 +7% |
+| II | ✅ sim | — | Primeira Ordem | 0.9987 | 1.04 | k1 -12% |
+| III | ✅ sim | — | Primeira Ordem | 0.9875 | 3.88 | k1 +14% |
+| IV | ✅ sim | — | Primeira Ordem | 0.9997 | 0.36 | k1 -16% |
 
-**Teste agrupado (pool) — variante B, resíduos padronizados das 5 portas:** n = 65, Shapiro-Wilk W = 0.925, p = 0.001. Rejeita normalidade (p≤0,05) — indício de desvio estrutural.
+**Taxa de aderência (variante C, Portas I–IV):** 4/4 (100 %). Porta V reportada à parte (seção 4). Configuração CSTR não coberta pelo E1.
 
-## 5. Veredito de aderência (§6.5)
+Para referência, a variante A (5 pontos, polinômio) tem 4/5 aderentes e a B (13 pontos) 0/5 — nesta última, o Durbin-Watson reprova por autocorrelação estrutural (artefato do polinômio), como discutido em 2.2.
 
-Critérios (todos simultâneos): modelo esperado · R²>0,95 · nRMSE<10 % · |ERP|<20 % · Shapiro p>0,05 (ou poder insuf.) · Durbin-Watson ∈ [1,5; 2,5].
+## 4. Porta V — tratada à parte
 
-| Porta | Var | Aderente? | Critério(s) que falharam |
-|---|---|---|---|
-| I | A | ⚠️ parcial | erp<20 |
-| I | B | ⚠️ parcial | erp<20, dw_1.5_2.5 |
-| II | A | ✅ sim | — |
-| II | B | ⚠️ parcial | dw_1.5_2.5 |
-| III | A | ✅ sim | — |
-| III | B | ⚠️ parcial | dw_1.5_2.5 |
-| IV | A | ✅ sim | — |
-| IV | B | ⚠️ parcial | dw_1.5_2.5 |
-| V | A | ✅ sim | — |
-| V | B | ⚠️ parcial | dw_1.5_2.5 |
+Dupla justificativa para a exclusão da taxa principal: (i) a digitalização reprovou na validação (âncora +17,8 % e série crescente — erro de calibração de eixos, a refazer no WebPlotDigitizer); (ii) os autores recomendam excluir a Porta V da modelagem cinética (último segmento do reator, >90 % da DQO já removida). Nas variantes A/B a ferramenta seleciona Monod para a Porta V com R² ≈ 1,00 e k_max com ERP ~−12 %, mas isso vale apenas como verificação de fluxo, não como validação experimental.
 
-**Taxa de aderência global:** 4/10 séries (40 %). **Por configuração:** batelada 4/10; CSTR — não coberto pelo E1 (nenhum dos estudos traz pares TDH × concentração; ver limitações).
+## 5. Figuras
 
-## 6. Figura de ajuste
+**Ajuste — variante C (dado experimental):**
 
-![ajuste Monod](figuras/e1_ajuste_20260904.png)
+![ajuste C](figuras/e1_ajuste_C_20260904.png)
 
-## 7. Casos discordantes — diagnóstico
+**Resíduos — variante C:**
 
-- **Seleção de modelo:** nenhuma discordância — a ferramenta escolheu **Monod em todas as 10 séries**, dentro do esperado (Monod ou 1ª ordem), com ΔAIC ≫ 2 sobre o 2º colocado (seleção sempre conclusiva). Ordem zero nunca venceu.
+![resíduo × t](figuras/e1_residuo_C_t_20260904.png)
 
-- **Parâmetros — Porta I:** kmax e Ks superestimados (~+30 % e ~+40 %). É a série de maior concentração (S_b(0) ≈ 2167 mgDQO/L, muito acima de K_s), faixa em que o Monod fica pouco identificável e kmax/Ks se compensam. Nas Portas II–V o erro cai para ≤12 %. Trata-se de limitação de identificabilidade, não de defeito de implementação; correção (ex.: fixar C₀, reparametrizar) é decisão separada.
+![resíduo × predito](figuras/e1_residuo_C_predito_20260904.png)
 
-- **Durbin-Watson na variante B:** resíduos com autocorrelação positiva na maioria das portas (DW < 1,5). Esperado: um polinômio de 2º grau não é exatamente uma curva de Monod, então sobra estrutura no resíduo, detectável com 13 pontos (na variante A, com 5 pontos, o teste não tem poder). O pool padronizado confirma o diagnóstico.
+**Ajuste — variante B (polinômio, referência):**
 
-## 8. Limitações observadas
+![ajuste B](figuras/e1_ajuste_B_20260904.png)
 
-1. **Dados suavizados:** séries reconstruídas de polinômios publicados, não de pontos brutos — favorece a ferramenta (R² ≈ 1). Digitalizar a Figura 2 do artigo elevaria o rigor.
+## 6. Limitações e procedência
 
-2. **CSTR sem validação experimental:** o E1 é batelada; nenhum dos três estudos triados traz pares TDH × concentração efluente em regime permanente.
+1. **Variante C com n = 5:** Shapiro-Wilk e Durbin-Watson têm poder limitado por série; a leitura conclusiva vem do teste agrupado (pool), com n = 20.
 
-3. **Discrepância de AIC no Monod (achado de auditoria):** a ferramenta usa p = 3 no Monod da batelada e p = 2 no do CSTR; além disso, na batelada o C₀ é fixado (2 parâmetros livres reais). As métricas deste relatório recalculam AIC/AICc/BIC com p = (2, 2, 3), de forma independente.
+2. **Porta V a redigitalizar:** calibração de eixos incorreta; refazer no WebPlotDigitizer.
 
-4. **Poder estatístico:** testes de resíduo na variante A (n=5) marcados como poder insuficiente.
+3. **CSTR sem validação:** nenhum dos estudos triados traz pares TDH × concentração efluente.
+
+4. **Achado de auditoria (AIC):** a ferramenta usa p = 3 no Monod da batelada e p = 2 no do CSTR; na batelada o C₀ do Monod é fixado (2 parâmetros livres). As métricas deste relatório recalculam AIC/AICc/BIC de forma independente com p = (2, 2, 3). A ferramenta não foi alterada — correções são decisão separada.
 
 
 ---
-*Métricas conferidas por testes unitários (`tests/aderencia/test_metricas.py`). Bland-Altman/ICC (§6.4) e teste negativo (§5) fora do escopo desta entrega. Escopo: apenas E1.*
+*Métricas conferidas por testes unitários. Bland-Altman/ICC (§6.4), teste negativo (§5), E2 e E3 fora do escopo. Escopo: apenas E1.*
