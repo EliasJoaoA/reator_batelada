@@ -1,0 +1,11 @@
+# Estudo: E1 — Vieira, Zaiat & Foresti (1997), Environ. Technol. 18(9):953-957
+# Porta: III  | Variante: A (amostragem do artigo)
+# Origem: POLINOMIO PUBLICADO (Tabela 2), NAO ponto experimental bruto
+# Polinomio S_b(t) = 0.255*t^2 + -14.362*t + 202.208  [mgDQO/L, t em h]  | R_publicado=0.993
+# Regime permanente (Tabela 1) = 206 mgDQO/L ; S_b(0)=202.21 (desvio -1.84%)
+Tempo,Concentração
+0,202.208
+3,161.417
+6,125.216
+9,93.605
+12,66.584
