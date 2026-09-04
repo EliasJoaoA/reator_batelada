@@ -30,7 +30,9 @@ OUT = RAIZ / "resultados"
 FIG = OUT / "figuras"
 DATA = datetime.now().strftime("%Y%m%d")
 
-CASOS = [(p, v) for p in ds.PORTAS for v in ("A", "B")] + [(p, "C") for p in ds.PORTAS_C]
+# A/B para todas; C para todas (V validada) — mas as tabelas da taxa principal e o
+# pool usam apenas ds.PORTAS_C (I–IV); a Porta V vai para sua própria seção.
+CASOS = [(p, v) for p in ds.PORTAS for v in ("A", "B")] + [(p, "C") for p in ds.PORTAS]
 
 
 def hash_commit():
@@ -152,9 +154,10 @@ def escrever_md(dados, valida_C, pools, pI, figs, commit):
         v = valida_C[p]
         A(f"| {p} | {v['t0']:+.2f} | {v['c0']:.1f} | {v['regime']} | {v['desvio_pct']:+.1f} % | "
           f"{'sim' if v['decrescente'] else 'NÃO'} | {'✅' if v['valida'] else '❌'} |")
-    A("\n**Porta V reprovada** (âncora +17,8 %, série crescente → erro de calibração dos eixos). "
-      "Excluída da variante C — o que também está de acordo com a recomendação dos autores de "
-      "excluir a Porta V da modelagem cinética. Variante C segue com **Portas I–IV**.\n")
+    A("\n**Todas as cinco portas validam** (âncora t=0 a ≤1,6 % da Tabela 1, séries decrescentes). "
+      "A taxa principal de aderência cobre **Portas I–IV**; a **Porta V é reportada à parte** "
+      "(seção 4), seguindo a recomendação dos autores de excluí-la da modelagem cinética (último "
+      "segmento do reator, >90 % da DQO já removida).\n")
 
     # 1. Tabela comparativa A x B x C  (o núcleo do pedido)
     A("## 1. Comparativo A × B × C (Portas I–IV)\n")
@@ -225,13 +228,17 @@ def escrever_md(dados, valida_C, pools, pI, figs, commit):
       "reprova por autocorrelação estrutural (artefato do polinômio), como discutido em 2.2.\n")
 
     # 4. Porta V
-    A("## 4. Porta V — tratada à parte\n")
-    A("Dupla justificativa para a exclusão da taxa principal: (i) a digitalização reprovou na "
-      "validação (âncora +17,8 % e série crescente — erro de calibração de eixos, a refazer no "
-      "WebPlotDigitizer); (ii) os autores recomendam excluir a Porta V da modelagem cinética "
-      "(último segmento do reator, >90 % da DQO já removida). Nas variantes A/B a ferramenta "
-      "seleciona Monod para a Porta V com R² ≈ 1,00 e k_max com ERP ~−12 %, mas isso vale apenas "
-      "como verificação de fluxo, não como validação experimental.\n")
+    A("## 4. Porta V — reportada à parte\n")
+    rv = dados["V_C"]; metv = rv["metricas"][rv["selecionado"]]
+    erpv = ", ".join(f"{k} {v['erp']:+.0f}%" for k, v in rv["params"].items())
+    A("A Porta V é mantida fora da taxa principal por recomendação dos autores (excluí-la da "
+      "modelagem cinética — último segmento, >90 % da DQO já removida), e **não** por problema de "
+      "dado: a digitalização valida (âncora t=0 = 55,2 vs 55; série decrescente). Avaliada na "
+      f"variante C, a ferramenta seleciona **{ds.NOME_PT[rv['selecionado']]}** com R² = "
+      f"{num(metv['r2'])}, nRMSE = {metv['nrmse']:.2f} % e {erpv} (excelente). Porém o "
+      f"**ΔAIC para o 2º colocado é apenas {rv['delta_aic_2o']:.2f}** — pelo critério ΔAIC>2, a "
+      "**seleção não é conclusiva**: nesta faixa de baixa remoção os três modelos ficam quase "
+      "indistinguíveis, coerente com a recomendação de não modelar esse segmento.\n")
 
     # 5. Figuras
     A("## 5. Figuras\n")

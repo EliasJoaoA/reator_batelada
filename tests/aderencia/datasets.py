@@ -13,9 +13,10 @@ DIR_CSV = RAIZ / "data" / "estudos"
 PORTAS = ["I", "II", "III", "IV", "V"]
 # A/B = polinômio publicado; C = pontos experimentais digitalizados da Figura 2.
 VARIANTES = ["A", "B", "C"]
-# Porta V reprovou a validação da digitalização (âncora t=0 a +17,8% da Tabela 1 e
-# série crescente -> erro de calibração). Além disso os autores recomendam excluir
-# a Porta V da modelagem. Logo, a variante C cobre apenas I-IV.
+# Portas da TAXA PRINCIPAL de aderência (variante C). A Porta V é mantida à parte
+# porque os autores recomendam excluí-la da modelagem cinética (último segmento do
+# reator, >90% da DQO removida) — embora sua digitalização valide (ver
+# validar_variante_C). A Porta V é avaliada e reportada em seção própria.
 PORTAS_C = ["I", "II", "III", "IV"]
 
 REF_REGIME = {"I": 2090, "II": 582, "III": 206, "IV": 108, "V": 55}  # Tabela 1
