@@ -14,8 +14,23 @@ import pytest
 from tests.aderencia.avaliacao import avaliar_serie
 from tests.aderencia import datasets as ds
 
-CASOS = [(p, v) for p in ds.PORTAS for v in ds.VARIANTES]
+# A/B para todas as portas; C (digitalizado) só para I-IV (Porta V reprovou a
+# validação da digitalização — ver test_validacao_digitalizacao_C).
+CASOS = [(p, v) for p in ds.PORTAS for v in ("A", "B")] + [(p, "C") for p in ds.PORTAS_C]
 IDS = [f"{p}-{v}" for p, v in CASOS]
+
+
+@pytest.mark.parametrize("porta", ds.PORTAS_C)
+def test_validacao_digitalizacao_C(porta):
+    """Portas I-IV: âncora t=0 a <5% da Tabela 1, decrescente, 4-10 pontos."""
+    v = ds.validar_variante_C(porta)
+    assert v["valida"], f"Porta {porta} (variante C) reprovou validação: {v}"
+
+
+def test_porta_V_digitalizacao_reprovada():
+    """Documenta a reprovação conhecida da Porta V (erro de calibração)."""
+    v = ds.validar_variante_C("V")
+    assert not v["valida"], "Porta V deveria estar reprovada (âncora +17,8%, crescente)."
 
 
 @pytest.fixture

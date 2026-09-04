@@ -114,8 +114,11 @@ def avaliar_serie(porta, variante):
     criterios["nrmse<10"] = (selecionado in met_ok and met[selecionado]["nrmse"] < 10)
     criterios["erp<20"] = all(abs(v["erp"]) < 20 for v in params.values()) if params else False
     if residuo is not None:
-        criterios["shapiro_p>0.05"] = residuo["poder_insuficiente"] or (residuo["shapiro_p"] is not None and residuo["shapiro_p"] > 0.05)
-        criterios["dw_1.5_2.5"] = 1.5 <= residuo["durbin_watson"] <= 2.5
+        # Com n < 8 (poder insuficiente) Shapiro e Durbin-Watson não são
+        # conclusivos (DW nem tem valor crítico tabelado) -> não gatilham falha.
+        poder = residuo["poder_insuficiente"]
+        criterios["shapiro_p>0.05"] = poder or (residuo["shapiro_p"] is not None and residuo["shapiro_p"] > 0.05)
+        criterios["dw_1.5_2.5"] = poder or (1.5 <= residuo["durbin_watson"] <= 2.5)
     else:
         criterios["shapiro_p>0.05"] = False
         criterios["dw_1.5_2.5"] = False

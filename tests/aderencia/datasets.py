@@ -11,7 +11,14 @@ RAIZ = Path(__file__).resolve().parent.parent.parent
 DIR_CSV = RAIZ / "data" / "estudos"
 
 PORTAS = ["I", "II", "III", "IV", "V"]
-VARIANTES = ["A", "B"]
+# A/B = polinômio publicado; C = pontos experimentais digitalizados da Figura 2.
+VARIANTES = ["A", "B", "C"]
+# Porta V reprovou a validação da digitalização (âncora t=0 a +17,8% da Tabela 1 e
+# série crescente -> erro de calibração). Além disso os autores recomendam excluir
+# a Porta V da modelagem. Logo, a variante C cobre apenas I-IV.
+PORTAS_C = ["I", "II", "III", "IV"]
+
+REF_REGIME = {"I": 2090, "II": 582, "III": 206, "IV": 108, "V": 55}  # Tabela 1
 
 # Biomassa média usada na conversão específico->volumétrico (DADOS_ESTUDOS.md)
 X_MEDIA = 912         # mg VSS/L
@@ -44,12 +51,12 @@ REFERENCIA = {
 
 
 def caminho_csv(porta, variante):
+    if variante == "C":
+        return DIR_CSV / f"e1_vieira_porta_{porta}_digitalizado.csv"
     return DIR_CSV / f"e1_vieira_porta_{porta}_{variante}.csv"
 
 
-def carregar_serie(porta, variante):
-    """Lê o CSV (ignorando linhas de comentário '#') e devolve (t, C) em arrays."""
-    caminho = caminho_csv(porta, variante)
+def _carregar_AB(caminho):
     t, c = [], []
     with open(caminho) as f:
         for linha in f:
@@ -59,6 +66,44 @@ def carregar_serie(porta, variante):
             a, b = linha.split(",")
             t.append(float(a)); c.append(float(b))
     return np.array(t), np.array(c)
+
+
+def _carregar_C(caminho):
+    """CSV do WebPlotDigitizer: 'X; Y' com vírgula decimal, sem cabeçalho, ordem
+    invertida. Devolve (t, C) ordenados por t crescente."""
+    pts = []
+    for linha in Path(caminho).read_text().splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#"):
+            continue
+        x, y = linha.split(";")
+        t = float(x.strip().replace(",", "."))
+        c = float(y.strip().replace(",", "."))
+        pts.append((t, c))
+    pts.sort()
+    return np.array([p[0] for p in pts]), np.array([p[1] for p in pts])
+
+
+def carregar_serie(porta, variante):
+    """Devolve (t, C) em arrays. Variante C = pontos digitalizados da Figura 2."""
+    caminho = caminho_csv(porta, variante)
+    return _carregar_C(caminho) if variante == "C" else _carregar_AB(caminho)
+
+
+def validar_variante_C(porta):
+    """Validação da série digitalizada (§ do DIGITALIZACAO_FIGURA2.md):
+    âncora t=0 a <5% da Tabela 1; decrescente; 4 a 10 pontos.
+    Retorna dict com o diagnóstico (não levanta exceção)."""
+    t, c = carregar_serie(porta, "C")
+    desvio = 100 * (c[0] - REF_REGIME[porta]) / REF_REGIME[porta]
+    decrescente = bool(np.all(np.diff(c) < 0))
+    n_ok = 4 <= len(c) <= 10
+    return {
+        "porta": porta, "n": len(c), "t0": float(t[0]), "c0": float(c[0]),
+        "regime": REF_REGIME[porta], "desvio_pct": float(desvio),
+        "ancora_ok": abs(desvio) <= 5, "decrescente": decrescente, "n_ok": n_ok,
+        "valida": abs(desvio) <= 5 and decrescente and n_ok,
+    }
 
 
 def r2_publicado(porta, modelo):

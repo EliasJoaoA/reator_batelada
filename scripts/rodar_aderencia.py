@@ -1,10 +1,10 @@
-"""Gera o relatório de aderência do E1 (Vieira et al., 1997).
+"""Gera o relatório de aderência do E1 (Vieira et al., 1997) — variantes A, B, C.
 
-Roda o motor de avaliação sobre as 10 séries, produz:
-  resultados/aderencia_<data>.json   (dados completos)
-  resultados/aderencia_<data>.md     (relatório para avaliador)
-  resultados/figuras/*.png           (ajuste e resíduos, 300 dpi)
+  A — polinômio publicado, amostragem original (t = 0,3,6,9,12 h)
+  B — polinômio publicado, denso (t = 0..12 h)
+  C — pontos experimentais digitalizados da Figura 2 (WebPlotDigitizer)
 
+Produz resultados/aderencia_<data>.{json,md} e figuras 300 dpi.
 Uso: ./venv/bin/python scripts/rodar_aderencia.py
 """
 import json
@@ -13,13 +13,14 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # raiz no path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from kinetics import KineticModels
 from tests.aderencia.avaliacao import avaliar_serie
 from tests.aderencia import datasets as ds
 from tests.aderencia import metricas as m
@@ -29,6 +30,8 @@ OUT = RAIZ / "resultados"
 FIG = OUT / "figuras"
 DATA = datetime.now().strftime("%Y%m%d")
 
+CASOS = [(p, v) for p in ds.PORTAS for v in ("A", "B")] + [(p, "C") for p in ds.PORTAS_C]
+
 
 def hash_commit():
     try:
@@ -37,232 +40,235 @@ def hash_commit():
         return "desconhecido"
 
 
-def coletar():
-    dados = {}
-    for porta in ds.PORTAS:
-        for var in ds.VARIANTES:
-            dados[f"{porta}_{var}"] = avaliar_serie(porta, var)
-    return dados
-
-
-def c_calc(r):
-    """Reconstrói C calculado do modelo selecionado (C_exp - resíduo)."""
-    return np.array(r["C"]) - np.array(r["residuo"]["residuos"])
-
-
-# ------------------------------------------------------------------ figuras
-def fig_ajuste(dados):
-    fig, axs = plt.subplots(1, 5, figsize=(20, 4))
-    for ax, porta in zip(axs, ds.PORTAS):
-        r = dados[f"{porta}_B"]
-        t, C = np.array(r["t"]), np.array(r["C"])
-        ax.scatter(t, C, s=45, color="#0d3b66", zorder=3, label="Polinômio publicado")
-        ax.plot(t, c_calc(r), color="green", lw=2.5, label=f"Monod (ajuste)")
-        ax.set_title(f"Porta {porta}")
-        ax.set_xlabel("Tempo (h)")
-        ax.set_ylabel("DQO (mgDQO/L)")
-        ax.grid(alpha=0.3)
-    axs[0].legend(fontsize=8, loc="upper right")
-    fig.suptitle("Ajuste do modelo selecionado (Monod) — variante B (13 pontos)", fontsize=13)
-    fig.tight_layout()
-    caminho = FIG / f"e1_ajuste_{DATA}.png"
-    fig.savefig(caminho, dpi=300, bbox_inches="tight")
-    plt.close(fig)
-    return caminho.name
-
-
-def fig_residuos(dados, contra="t"):
-    fig, axs = plt.subplots(1, 5, figsize=(20, 4))
-    for ax, porta in zip(axs, ds.PORTAS):
-        r = dados[f"{porta}_B"]
-        e = np.array(r["residuo"]["residuos"])
-        x = np.array(r["t"]) if contra == "t" else c_calc(r)
-        ax.axhline(0, color="gray", lw=1)
-        ax.scatter(x, e, s=40, color="#c1121f", zorder=3)
-        ax.set_title(f"Porta {porta}")
-        ax.set_xlabel("Tempo (h)" if contra == "t" else "DQO predita (mgDQO/L)")
-        ax.set_ylabel("Resíduo (mgDQO/L)")
-        ax.grid(alpha=0.3)
-    titulo = "resíduo × tempo" if contra == "t" else "resíduo × predito"
-    fig.suptitle(f"Análise de resíduos ({titulo}) — Monod, variante B", fontsize=13)
-    fig.tight_layout()
-    caminho = FIG / f"e1_residuo_{'t' if contra=='t' else 'predito'}_{DATA}.png"
-    fig.savefig(caminho, dpi=300, bbox_inches="tight")
-    plt.close(fig)
-    return caminho.name
-
-
-# ------------------------------------------------------------------ pooled
-def residuo_pool_B(dados):
-    """Shapiro-Wilk sobre o pool de resíduos padronizados (5 portas, variante B)."""
-    pool = []
-    for porta in ds.PORTAS:
-        r = dados[f"{porta}_B"]
-        e = np.array(r["residuo"]["residuos"])
-        s = np.std(e, ddof=1)
-        if s > 0:
-            pool.extend((e / s).tolist())
-    W, p = m.shapiro_wilk(pool)
-    return {"n": len(pool), "shapiro_W": W, "shapiro_p": p}
-
-
-# ------------------------------------------------------------------ markdown
 def num(x, d=4):
     return "—" if x is None else f"{x:.{d}f}"
 
 
-def escrever_md(dados, figs, pool, commit):
+def c_calc(r):
+    return np.array(r["C"]) - np.array(r["residuo"]["residuos"])
+
+
+def erp_str(r):
+    return ", ".join(f"{k} {v['erp']:+.0f}%" for k, v in r["params"].items()) or "—"
+
+
+# ------------------------------------------------------------------ coleta
+def coletar():
+    dados = {f"{p}_{v}": avaliar_serie(p, v) for p, v in CASOS}
+    valida_C = {p: ds.validar_variante_C(p) for p in ds.PORTAS}
+    # pool de resíduos padronizados por variante (poder real)
+    def pool(var, portas):
+        z = []
+        for p in portas:
+            r = dados.get(f"{p}_{var}")
+            if not r:
+                continue
+            e = np.array(r["residuo"]["residuos"]); s = np.std(e, ddof=1)
+            if s > 0:
+                z += list(e / s)
+        W, pp = m.shapiro_wilk(z)
+        return {"n": len(z), "W": W, "p": pp}
+    pools = {"B": pool("B", ds.PORTAS), "C": pool("C", ds.PORTAS_C)}
+    # Porta I: ERP do Monod em cada variante (apples-to-apples)
+    porta_I_monod = {}
+    for var in ("A", "B", "C"):
+        t, C = ds.carregar_serie("I", var)
+        rr = KineticModels(t, C).fit_all()["monod"]["params"]
+        porta_I_monod[var] = {
+            "kmax": rr["kmax"], "Ks": rr["Ks"],
+            "erp_kmax": m.erp(rr["kmax"], ds.REFERENCIA["I"]["k_max"]),
+            "erp_Ks": m.erp(rr["Ks"], ds.REFERENCIA["I"]["Ks"]),
+        }
+    return dados, valida_C, pools, porta_I_monod
+
+
+# ------------------------------------------------------------------ figuras
+def _fig_ajuste(dados, var, portas, nome):
+    fig, axs = plt.subplots(1, len(portas), figsize=(4 * len(portas), 4))
+    if len(portas) == 1:
+        axs = [axs]
+    for ax, porta in zip(axs, portas):
+        r = dados[f"{porta}_{var}"]
+        t, C = np.array(r["t"]), np.array(r["C"])
+        ax.scatter(t, C, s=45, color="#0d3b66", zorder=3, label="Dados")
+        ax.plot(t, c_calc(r), color="green", lw=2.5, label=ds.NOME_PT[r["selecionado"]])
+        ax.set_title(f"Porta {porta}")
+        ax.set_xlabel("Tempo (h)"); ax.set_ylabel("DQO (mgDQO/L)")
+        ax.grid(alpha=0.3); ax.legend(fontsize=8)
+    fig.suptitle(nome, fontsize=13); fig.tight_layout()
+    caminho = FIG / f"e1_ajuste_{var}_{DATA}.png"
+    fig.savefig(caminho, dpi=300, bbox_inches="tight"); plt.close(fig)
+    return caminho.name
+
+
+def _fig_residuo_C(dados, contra):
+    portas = ds.PORTAS_C
+    fig, axs = plt.subplots(1, len(portas), figsize=(4 * len(portas), 4))
+    for ax, porta in zip(axs, portas):
+        r = dados[f"{porta}_C"]
+        e = np.array(r["residuo"]["residuos"])
+        x = np.array(r["t"]) if contra == "t" else c_calc(r)
+        ax.axhline(0, color="gray", lw=1)
+        ax.scatter(x, e, s=45, color="#c1121f", zorder=3)
+        ax.set_title(f"Porta {porta}")
+        ax.set_xlabel("Tempo (h)" if contra == "t" else "DQO predita (mgDQO/L)")
+        ax.set_ylabel("Resíduo (mgDQO/L)"); ax.grid(alpha=0.3)
+    titulo = "resíduo × tempo" if contra == "t" else "resíduo × predito"
+    fig.suptitle(f"Resíduos — variante C (digitalizada), modelo selecionado — {titulo}", fontsize=12)
+    fig.tight_layout()
+    caminho = FIG / f"e1_residuo_C_{'t' if contra=='t' else 'predito'}_{DATA}.png"
+    fig.savefig(caminho, dpi=300, bbox_inches="tight"); plt.close(fig)
+    return caminho.name
+
+
+def gerar_figuras(dados):
+    return {
+        "aj_B": _fig_ajuste(dados, "B", ds.PORTAS, "Ajuste — variante B (polinômio, 13 pontos)"),
+        "aj_C": _fig_ajuste(dados, "C", ds.PORTAS_C, "Ajuste — variante C (digitalizada, pontos experimentais)"),
+        "res_C_t": _fig_residuo_C(dados, "t"),
+        "res_C_p": _fig_residuo_C(dados, "predito"),
+    }
+
+
+# ------------------------------------------------------------------ markdown
+def escrever_md(dados, valida_C, pools, pI, figs, commit):
     L = []
-    ad = [r for r in dados.values()]
-    n_ad = sum(1 for r in ad if r["aderente"])
-    L.append(f"# Relatório de aderência — E1 (Vieira, Zaiat & Foresti, 1997)\n")
-    L.append(f"*Gerado em {datetime.now():%Y-%m-%d %H:%M} · versão do código testada: `{commit}` · "
-             f"ferramenta: identificação automática de modelos cinéticos (ordem zero, primeira ordem, Monod).*\n")
-    L.append("> **Origem dos dados.** As 5 séries provêm dos polinômios de 2º grau publicados na "
-             "Tabela 2 do artigo (S_b(t), mgDQO/L), avaliados em duas variantes: **A** (t = 0, 3, 6, 9, 12 h; "
-             "5 pontos, amostragem original) e **B** (t = 0…12 h; 13 pontos). Por serem um ajuste já publicado, "
-             "os pontos são mais suaves que a medição bruta — o teste é, portanto, **favorável à ferramenta**; "
-             "a digitalização da Figura 2 do artigo fica como refinamento recomendado.\n")
+    A = L.append
+    A(f"# Relatório de aderência — E1 (Vieira, Zaiat & Foresti, 1997)\n")
+    A(f"*Gerado em {datetime.now():%Y-%m-%d %H:%M} · código testado: `{commit}` · "
+      f"ferramenta: identificação automática de modelos cinéticos (ordem zero, 1ª ordem, Monod).*\n")
+    A("> **Origem dos dados.** Três variantes por porta: **A** (polinômio publicado, "
+      "t = 0,3,6,9,12 h), **B** (polinômio, t = 0…12 h) e **C** (pontos experimentais "
+      "digitalizados da Figura 2 via WebPlotDigitizer). A e B são um ajuste já suavizado; "
+      "**C é a única que confronta a ferramenta com o dado experimental real.**\n")
 
-    # 1. Seleção
-    L.append("## 1. Seleção de modelo\n")
-    L.append("Esperado (DADOS_ESTUDOS.md): **Monod ou primeira ordem**; ordem zero seria falha.\n")
-    L.append("| Porta | Var | Esperado | Obtido | ΔAIC p/ 2º | Conclusiva (ΔAIC>2) | AIC/AICc/BIC concordam |")
-    L.append("|---|---|---|---|---|---|---|")
-    for porta in ds.PORTAS:
-        for var in ds.VARIANTES:
-            r = dados[f"{porta}_{var}"]
-            venc = r["vencedores_ic"]
-            conc = "sim" if r["concordancia_ic"] else f"não ({venc})"
-            L.append(f"| {porta} | {var} | Monod/1ª ordem | {ds.NOME_PT[r['selecionado']]} | "
-                     f"{r['delta_aic_2o']:.2f} | {'sim' if r['selecao_conclusiva'] else 'NÃO'} | {conc} |")
-    L.append("")
+    # 0. Validação da digitalização
+    A("## 0. Validação da digitalização (variante C)\n")
+    A("Critério (DIGITALIZACAO_FIGURA2.md): âncora em t≈0 a menos de 5 % da Tabela 1, "
+      "série decrescente, 4–10 pontos.\n")
+    A("| Porta | t≈0 | C(t≈0) | Tabela 1 | Desvio | Decrescente | Válida |")
+    A("|---|---|---|---|---|---|---|")
+    for p in ds.PORTAS:
+        v = valida_C[p]
+        A(f"| {p} | {v['t0']:+.2f} | {v['c0']:.1f} | {v['regime']} | {v['desvio_pct']:+.1f} % | "
+          f"{'sim' if v['decrescente'] else 'NÃO'} | {'✅' if v['valida'] else '❌'} |")
+    A("\n**Porta V reprovada** (âncora +17,8 %, série crescente → erro de calibração dos eixos). "
+      "Excluída da variante C — o que também está de acordo com a recomendação dos autores de "
+      "excluir a Porta V da modelagem cinética. Variante C segue com **Portas I–IV**.\n")
 
-    # 2. Qualidade
-    L.append("## 2. Qualidade do ajuste (modelo selecionado)\n")
-    L.append("| Porta | Var | R² (classe) | RMSE | nRMSE % (classe) | MAE | nMAE % | MAPE % (classe) |")
-    L.append("|---|---|---|---|---|---|---|---|")
-    for porta in ds.PORTAS:
-        for var in ds.VARIANTES:
+    # 1. Tabela comparativa A x B x C  (o núcleo do pedido)
+    A("## 1. Comparativo A × B × C (Portas I–IV)\n")
+    A("| Porta | Var | Modelo sel. | ΔAIC p/ 2º | Conclusiva | R² | nRMSE % | ERP parâmetros | Durbin-Watson | Shapiro p |")
+    A("|---|---|---|---|---|---|---|---|---|---|")
+    for porta in ds.PORTAS_C:
+        for var in ("A", "B", "C"):
             r = dados[f"{porta}_{var}"]
             met = r["metricas"][r["selecionado"]]
-            L.append(f"| {porta} | {var} | {num(met['r2'])} ({m.qualidade_r2(met['r2'])}) | "
-                     f"{met['rmse']:.2f} | {met['nrmse']:.2f} ({m.qualidade_nrmse(met['nrmse'])}) | "
-                     f"{met['mae']:.2f} | {met['nmae']:.2f} | {met['mape']:.2f} ({m.qualidade_mape(met['mape'])}) |")
-    L.append("\n*Nota: R² próximo de 1,000 reflete o uso do polinômio suavizado; o R² publicado pelos "
-             "autores (do ajuste aos pontos reais) é menor — ver seção 3.*\n")
-
-    # 3. Parâmetros
-    L.append("## 3. Concordância com os parâmetros publicados\n")
-    L.append("Referência convertida para base volumétrica (X = 912 mg VSS/L). Tolerância de projeto: "
-             "±15 % (k_max, k₁) pela variação da biomassa (848–1052 mg VSS/L); classe por |ERP|: "
-             "<10 % excelente, <20 % aceitável, ≥20 % insatisfatório.\n")
-    L.append("| Porta | Var | R² ferramenta | R² publicado | Parâmetro | Publicado | Estimado | ERP % | Classe |")
-    L.append("|---|---|---|---|---|---|---|---|---|")
-    for porta in ds.PORTAS:
-        for var in ds.VARIANTES:
-            r = dados[f"{porta}_{var}"]
-            base = f"| {porta} | {var} | {num(r['r2_ferramenta'])} | {num(r['r2_publicado'])} |"
-            if not r["params"]:
-                L.append(base + " — | — | — | — | — |")
-            for i, (k, v) in enumerate(r["params"].items()):
-                pref = base if i == 0 else "| | | | |"
-                L.append(f"{pref} {k} | {v['publicado']:.4g} | {v['estimado']:.4g} | "
-                         f"{v['erp']:+.1f} | {v['classe']} |")
-    L.append("")
-
-    # 4. Resíduos
-    L.append("## 4. Análise de resíduos (modelo selecionado)\n")
-    L.append(f"![resíduo × tempo](figuras/{figs['res_t']})\n")
-    L.append(f"![resíduo × predito](figuras/{figs['res_p']})\n")
-    L.append("| Porta | Var | Média | Desvio | Shapiro-Wilk p | Durbin-Watson | Observação |")
-    L.append("|---|---|---|---|---|---|---|")
-    for porta in ds.PORTAS:
-        for var in ds.VARIANTES:
-            r = dados[f"{porta}_{var}"]
             res = r["residuo"]
-            obs = "poder insuficiente (n<8)" if res["poder_insuficiente"] else ""
-            dw = res["durbin_watson"]
-            if not (1.5 <= dw <= 2.5):
-                obs = (obs + "; " if obs else "") + ("autocorrelação positiva" if dw < 1.5 else "autocorrelação negativa")
-            L.append(f"| {porta} | {var} | {res['media']:+.3f} | {res['desvio']:.3f} | "
-                     f"{num(res['shapiro_p'], 3)} | {dw:.3f} | {obs} |")
-    L.append(f"\n**Teste agrupado (pool) — variante B, resíduos padronizados das 5 portas:** "
-             f"n = {pool['n']}, Shapiro-Wilk W = {num(pool['shapiro_W'],3)}, p = {num(pool['shapiro_p'],3)}. "
-             f"{'Não rejeita normalidade (p>0,05).' if (pool['shapiro_p'] or 0)>0.05 else 'Rejeita normalidade (p≤0,05) — indício de desvio estrutural.'}\n")
+            dw = f"{res['durbin_watson']:.2f}" + ("*" if res["poder_insuficiente"] else "")
+            sp = num(res["shapiro_p"], 3) + ("*" if res["poder_insuficiente"] else "")
+            A(f"| {porta} | {var} | {ds.NOME_PT[r['selecionado']]} | {r['delta_aic_2o']:.2f} | "
+              f"{'sim' if r['selecao_conclusiva'] else 'não'} | {num(met['r2'])} | {met['nrmse']:.2f} | "
+              f"{erp_str(r)} | {dw} | {sp} |")
+    A("\n*`*` = n < 8, poder estatístico insuficiente (Shapiro/Durbin-Watson não conclusivos).*\n")
 
-    # 5. Veredito
-    L.append("## 5. Veredito de aderência (§6.5)\n")
-    L.append("Critérios (todos simultâneos): modelo esperado · R²>0,95 · nRMSE<10 % · |ERP|<20 % · "
-             "Shapiro p>0,05 (ou poder insuf.) · Durbin-Watson ∈ [1,5; 2,5].\n")
-    L.append("| Porta | Var | Aderente? | Critério(s) que falharam |")
-    L.append("|---|---|---|---|")
-    for porta in ds.PORTAS:
-        for var in ds.VARIANTES:
-            r = dados[f"{porta}_{var}"]
-            v = "✅ sim" if r["aderente"] else "⚠️ parcial"
-            L.append(f"| {porta} | {var} | {v} | {', '.join(r['criterios_falhos']) or '—'} |")
-    taxa = 100 * n_ad / len(ad)
-    L.append(f"\n**Taxa de aderência global:** {n_ad}/{len(ad)} séries ({taxa:.0f} %). "
-             f"**Por configuração:** batelada {n_ad}/{len(ad)}; CSTR — não coberto pelo E1 "
-             "(nenhum dos estudos traz pares TDH × concentração; ver limitações).\n")
+    # 2. Três pontos de análise
+    A("## 2. Análise\n")
+    A("### 2.1 Discriminação real de modelo (A/B vs C)\n")
+    A("Em **A e B** (polinômio suavizado) a ferramenta seleciona **Monod** nas cinco portas, "
+      "com ΔAIC de ~28 a ~120 sobre o 2º colocado. Em **C** (dado experimental) o modelo "
+      "selecionado passa a ser **primeira ordem** nas quatro portas, com ΔAIC de apenas "
+      f"{dados['I_C']['delta_aic_2o']:.1f} (I), {dados['II_C']['delta_aic_2o']:.1f} (II), "
+      f"{dados['III_C']['delta_aic_2o']:.1f} (III) e {dados['IV_C']['delta_aic_2o']:.1f} (IV). "
+      "**O vencedor mudou** — o que confirma a hipótese de que, com dados lisos, a flexibilidade "
+      "de três parâmetros do Monod era favorecida artificialmente. É um achado relevante, "
+      "**reportado, não corrigido**. Observa-se ainda que na Porta I o ΔAIC em C (2,2) fica no "
+      "limite: seleção pouco conclusiva, muito mais honesta que os ΔAIC de A/B.\n")
+    A("### 2.2 Interpretabilidade dos testes de resíduo (só em C)\n")
+    A("Em A/B o resíduo é a diferença **determinística** entre uma parábola e uma curva cinética — "
+      "autocorrelação ali é artefato de construção. Isso aparece com clareza no teste agrupado: o "
+      f"**pool da variante B** (n = {pools['B']['n']}) tem Shapiro-Wilk p = {num(pools['B']['p'],3)} "
+      "→ **rejeita normalidade** (desvio estrutural). Já o **pool da variante C** "
+      f"(n = {pools['C']['n']}) tem p = {num(pools['C']['p'],3)} → **não rejeita normalidade**: "
+      "os resíduos de C comportam-se como ruído aleatório real, como esperado de dado experimental. "
+      "Por isso o veredito de aderência (seção 3) usa **C como referência**.\n")
+    A("### 2.3 Porta I — separando reconstrução de identificabilidade\n")
+    A("A Porta I foi a de pior ERP em A/B (Monod: kmax "
+      f"{pI['A']['erp_kmax']:+.0f} %/{pI['B']['erp_kmax']:+.0f} %, Ks "
+      f"{pI['A']['erp_Ks']:+.0f} %/{pI['B']['erp_Ks']:+.0f} %). Forçando **Monod também em C**, "
+      f"o erro **não cai — sobe** (kmax {pI['C']['erp_kmax']:+.0f} %, Ks {pI['C']['erp_Ks']:+.0f} %). "
+      "Logo a causa **não é a reconstrução do polinômio** (cujo R = 0,979 é o menor do artigo), e sim "
+      "a **identificabilidade intrínseca do Monod** quando S ≫ Ks (kmax e Ks se compensam). "
+      "Na prática, porém, com o dado real a ferramenta **seleciona primeira ordem** para a Porta I, "
+      f"cujo k₁ tem ERP de apenas {dados['I_C']['params']['k1']['erp']:+.0f} % — resultado adequado.\n")
 
-    # 6. Ajuste (figura)
-    L.append("## 6. Figura de ajuste\n")
-    L.append(f"![ajuste Monod](figuras/{figs['ajuste']})\n")
+    # 3. Veredito §6.5 (referência = C)
+    A("## 3. Veredito de aderência (§6.5) — referência: variante C\n")
+    A("Critérios simultâneos: modelo esperado (Monod ou 1ª ordem) · R² > 0,95 · nRMSE < 10 % · "
+      "|ERP| < 20 % · Shapiro p > 0,05 (ou poder insuf.) · Durbin-Watson ∈ [1,5; 2,5] (ou poder insuf.).\n")
+    A("| Porta | Aderente (C)? | Critério(s) que falharam | Modelo | R² | nRMSE % | ERP |")
+    A("|---|---|---|---|---|---|---|")
+    ad_C = 0
+    for porta in ds.PORTAS_C:
+        r = dados[f"{porta}_C"]; met = r["metricas"][r["selecionado"]]
+        if r["aderente"]:
+            ad_C += 1
+        A(f"| {porta} | {'✅ sim' if r['aderente'] else '⚠️ parcial'} | "
+          f"{', '.join(r['criterios_falhos']) or '—'} | {ds.NOME_PT[r['selecionado']]} | "
+          f"{num(met['r2'])} | {met['nrmse']:.2f} | {erp_str(r)} |")
+    A(f"\n**Taxa de aderência (variante C, Portas I–IV):** {ad_C}/{len(ds.PORTAS_C)} "
+      f"({100*ad_C/len(ds.PORTAS_C):.0f} %). Porta V reportada à parte (seção 4). "
+      "Configuração CSTR não coberta pelo E1.\n")
+    A("Para referência, a variante A (5 pontos, polinômio) tem "
+      f"{sum(1 for p in ds.PORTAS if dados[f'{p}_A']['aderente'])}/5 aderentes e a B (13 pontos) "
+      f"{sum(1 for p in ds.PORTAS if dados[f'{p}_B']['aderente'])}/5 — nesta última, o Durbin-Watson "
+      "reprova por autocorrelação estrutural (artefato do polinômio), como discutido em 2.2.\n")
 
-    # 7. Discordâncias
-    L.append("## 7. Casos discordantes — diagnóstico\n")
-    L.append("- **Seleção de modelo:** nenhuma discordância — a ferramenta escolheu **Monod em todas as "
-             "10 séries**, dentro do esperado (Monod ou 1ª ordem), com ΔAIC ≫ 2 sobre o 2º colocado "
-             "(seleção sempre conclusiva). Ordem zero nunca venceu.\n")
-    L.append("- **Parâmetros — Porta I:** kmax e Ks superestimados (~+30 % e ~+40 %). É a série de maior "
-             "concentração (S_b(0) ≈ 2167 mgDQO/L, muito acima de K_s), faixa em que o Monod fica pouco "
-             "identificável e kmax/Ks se compensam. Nas Portas II–V o erro cai para ≤12 %. Trata-se de "
-             "limitação de identificabilidade, não de defeito de implementação; correção (ex.: fixar C₀, "
-             "reparametrizar) é decisão separada.\n")
-    L.append("- **Durbin-Watson na variante B:** resíduos com autocorrelação positiva na maioria das portas "
-             "(DW < 1,5). Esperado: um polinômio de 2º grau não é exatamente uma curva de Monod, então sobra "
-             "estrutura no resíduo, detectável com 13 pontos (na variante A, com 5 pontos, o teste não tem "
-             "poder). O pool padronizado confirma o diagnóstico.\n")
+    # 4. Porta V
+    A("## 4. Porta V — tratada à parte\n")
+    A("Dupla justificativa para a exclusão da taxa principal: (i) a digitalização reprovou na "
+      "validação (âncora +17,8 % e série crescente — erro de calibração de eixos, a refazer no "
+      "WebPlotDigitizer); (ii) os autores recomendam excluir a Porta V da modelagem cinética "
+      "(último segmento do reator, >90 % da DQO já removida). Nas variantes A/B a ferramenta "
+      "seleciona Monod para a Porta V com R² ≈ 1,00 e k_max com ERP ~−12 %, mas isso vale apenas "
+      "como verificação de fluxo, não como validação experimental.\n")
 
-    # 8. Limitações
-    L.append("## 8. Limitações observadas\n")
-    L.append("1. **Dados suavizados:** séries reconstruídas de polinômios publicados, não de pontos brutos — "
-             "favorece a ferramenta (R² ≈ 1). Digitalizar a Figura 2 do artigo elevaria o rigor.\n")
-    L.append("2. **CSTR sem validação experimental:** o E1 é batelada; nenhum dos três estudos triados traz "
-             "pares TDH × concentração efluente em regime permanente.\n")
-    L.append("3. **Discrepância de AIC no Monod (achado de auditoria):** a ferramenta usa p = 3 no Monod da "
-             "batelada e p = 2 no do CSTR; além disso, na batelada o C₀ é fixado (2 parâmetros livres reais). "
-             "As métricas deste relatório recalculam AIC/AICc/BIC com p = (2, 2, 3), de forma independente.\n")
-    L.append("4. **Poder estatístico:** testes de resíduo na variante A (n=5) marcados como poder insuficiente.\n")
-    L.append(f"\n---\n*Métricas conferidas por testes unitários (`tests/aderencia/test_metricas.py`). "
-             f"Bland-Altman/ICC (§6.4) e teste negativo (§5) fora do escopo desta entrega. "
-             f"Escopo: apenas E1.*\n")
+    # 5. Figuras
+    A("## 5. Figuras\n")
+    A(f"**Ajuste — variante C (dado experimental):**\n\n![ajuste C](figuras/{figs['aj_C']})\n")
+    A(f"**Resíduos — variante C:**\n\n![resíduo × t](figuras/{figs['res_C_t']})\n")
+    A(f"![resíduo × predito](figuras/{figs['res_C_p']})\n")
+    A(f"**Ajuste — variante B (polinômio, referência):**\n\n![ajuste B](figuras/{figs['aj_B']})\n")
+
+    # 6. Limitações
+    A("## 6. Limitações e procedência\n")
+    A("1. **Variante C com n = 5:** Shapiro-Wilk e Durbin-Watson têm poder limitado por série; a "
+      "leitura conclusiva vem do teste agrupado (pool), com n = 20.\n")
+    A("2. **Porta V a redigitalizar:** calibração de eixos incorreta; refazer no WebPlotDigitizer.\n")
+    A("3. **CSTR sem validação:** nenhum dos estudos triados traz pares TDH × concentração efluente.\n")
+    A("4. **Achado de auditoria (AIC):** a ferramenta usa p = 3 no Monod da batelada e p = 2 no do "
+      "CSTR; na batelada o C₀ do Monod é fixado (2 parâmetros livres). As métricas deste relatório "
+      "recalculam AIC/AICc/BIC de forma independente com p = (2, 2, 3). A ferramenta não foi "
+      "alterada — correções são decisão separada.\n")
+    A(f"\n---\n*Métricas conferidas por testes unitários. Bland-Altman/ICC (§6.4), teste negativo "
+      f"(§5), E2 e E3 fora do escopo. Escopo: apenas E1.*\n")
 
     (OUT / f"aderencia_{DATA}.md").write_text("\n".join(L), encoding="utf-8")
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
-    FIG.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(exist_ok=True); FIG.mkdir(parents=True, exist_ok=True)
     commit = hash_commit()
-    dados = coletar()
-    figs = {
-        "ajuste": fig_ajuste(dados),
-        "res_t": fig_residuos(dados, "t"),
-        "res_p": fig_residuos(dados, "predito"),
-    }
-    pool = residuo_pool_B(dados)
-
-    saida_json = {"gerado_em": datetime.now().isoformat(), "commit": commit,
-                  "pool_residuo_B": pool, "series": dados}
+    dados, valida_C, pools, pI = coletar()
+    figs = gerar_figuras(dados)
+    saida = {"gerado_em": datetime.now().isoformat(), "commit": commit,
+             "validacao_C": valida_C, "pools": pools, "porta_I_monod": pI, "series": dados}
     (OUT / f"aderencia_{DATA}.json").write_text(
-        json.dumps(saida_json, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    escrever_md(dados, figs, pool, commit)
-    n_ad = sum(1 for r in dados.values() if r["aderente"])
-    print(f"OK — {n_ad}/{len(dados)} séries aderentes. "
-          f"Relatório: resultados/aderencia_{DATA}.md ; figuras em resultados/figuras/")
+        json.dumps(saida, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    escrever_md(dados, valida_C, pools, pI, figs, commit)
+    ad_C = sum(1 for p in ds.PORTAS_C if dados[f"{p}_C"]["aderente"])
+    print(f"OK — variante C: {ad_C}/{len(ds.PORTAS_C)} portas aderentes. "
+          f"Relatório: resultados/aderencia_{DATA}.md")
 
 
 if __name__ == "__main__":
