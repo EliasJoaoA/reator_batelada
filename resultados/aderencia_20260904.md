@@ -1,6 +1,6 @@
 # Relatório de aderência — E1 (Vieira, Zaiat & Foresti, 1997)
 
-*Gerado em 2026-09-04 17:24 · código testado: `4152a43` · ferramenta: identificação automática de modelos cinéticos (ordem zero, 1ª ordem, Monod).*
+*Gerado em 2026-09-04 17:39 · código testado: `b853342` · ferramenta: identificação automática de modelos cinéticos (ordem zero, 1ª ordem, Monod).*
 
 > **Origem dos dados.** Três variantes por porta: **A** (polinômio publicado, t = 0,3,6,9,12 h), **B** (polinômio, t = 0…12 h) e **C** (pontos experimentais digitalizados da Figura 2 via WebPlotDigitizer). A e B são um ajuste já suavizado; **C é a única que confronta a ferramenta com o dado experimental real.**
 
@@ -14,9 +14,9 @@ Critério (DIGITALIZACAO_FIGURA2.md): âncora em t≈0 a menos de 5 % da Tabela 
 | II | +0.05 | 581.6 | 582 | -0.1 % | sim | ✅ |
 | III | -0.05 | 206.6 | 206 | +0.3 % | sim | ✅ |
 | IV | +0.16 | 106.3 | 108 | -1.6 % | sim | ✅ |
-| V | +0.11 | 64.8 | 55 | +17.8 % | NÃO | ❌ |
+| V | -0.06 | 55.2 | 55 | +0.4 % | sim | ✅ |
 
-**Porta V reprovada** (âncora +17,8 %, série crescente → erro de calibração dos eixos). Excluída da variante C — o que também está de acordo com a recomendação dos autores de excluir a Porta V da modelagem cinética. Variante C segue com **Portas I–IV**.
+**Todas as cinco portas validam** (âncora t=0 a ≤1,6 % da Tabela 1, séries decrescentes). A taxa principal de aderência cobre **Portas I–IV**; a **Porta V é reportada à parte** (seção 4), seguindo a recomendação dos autores de excluí-la da modelagem cinética (último segmento do reator, >90 % da DQO já removida).
 
 ## 1. Comparativo A × B × C (Portas I–IV)
 
@@ -66,9 +66,9 @@ Critérios simultâneos: modelo esperado (Monod ou 1ª ordem) · R² > 0,95 · n
 
 Para referência, a variante A (5 pontos, polinômio) tem 4/5 aderentes e a B (13 pontos) 0/5 — nesta última, o Durbin-Watson reprova por autocorrelação estrutural (artefato do polinômio), como discutido em 2.2.
 
-## 4. Porta V — tratada à parte
+## 4. Porta V — reportada à parte
 
-Dupla justificativa para a exclusão da taxa principal: (i) a digitalização reprovou na validação (âncora +17,8 % e série crescente — erro de calibração de eixos, a refazer no WebPlotDigitizer); (ii) os autores recomendam excluir a Porta V da modelagem cinética (último segmento do reator, >90 % da DQO já removida). Nas variantes A/B a ferramenta seleciona Monod para a Porta V com R² ≈ 1,00 e k_max com ERP ~−12 %, mas isso vale apenas como verificação de fluxo, não como validação experimental.
+A Porta V é mantida fora da taxa principal por recomendação dos autores (excluí-la da modelagem cinética — último segmento, >90 % da DQO já removida), e **não** por problema de dado: a digitalização valida (âncora t=0 = 55,2 vs 55; série decrescente). Avaliada na variante C, a ferramenta seleciona **Primeira Ordem** com R² = 0.9987, nRMSE = 0.21 % e k1 -3% (excelente). Porém o **ΔAIC para o 2º colocado é apenas 1.67** — pelo critério ΔAIC>2, a **seleção não é conclusiva**: nesta faixa de baixa remoção os três modelos ficam quase indistinguíveis, coerente com a recomendação de não modelar esse segmento.
 
 ## 5. Figuras
 
