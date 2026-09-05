@@ -185,7 +185,7 @@ def escrever_md(dados, valida_C, pools, pI, figs, commit):
       f"{dados['III_C']['delta_aic_2o']:.1f} (III) e {dados['IV_C']['delta_aic_2o']:.1f} (IV). "
       "**O vencedor mudou** — o que confirma a hipótese de que, com dados lisos, a flexibilidade "
       "de três parâmetros do Monod era favorecida artificialmente. É um achado relevante, "
-      "**reportado, não corrigido**. Observa-se ainda que na Porta I o ΔAIC em C (2,2) fica no "
+      "**reportado, não corrigido**. Observa-se ainda que na Porta I o ΔAIC em C (2,0) fica no "
       "limite: seleção pouco conclusiva, muito mais honesta que os ΔAIC de A/B.\n")
     A("### 2.2 Interpretabilidade dos testes de resíduo (só em C)\n")
     A("Em A/B o resíduo é a diferença **determinística** entre uma parábola e uma curva cinética — "

@@ -49,6 +49,38 @@ Para cada série, confira duas coisas. Se falhar, a calibração saiu errada:
   III = 206, IV = 108, V = 55** mgDQO/L, com tolerância de uns 5 %.
 - Nenhum valor negativo, e a série deve ser monotonicamente decrescente.
 
+### Critérios de calibração do eixo x (adicionados em 2026-09-05)
+
+Os critérios acima só olham o eixo y (âncora em t ≈ 0) e a monotonicidade — não
+detectam **compressão/expansão do eixo do tempo**. Foi assim que passou o erro da
+Porta I: a digitalização de 04/09 tinha o eixo t comprimido ~7,5 % (último ponto
+em 11,20 h em vez de ~12 h), inflando o k₁ na mesma proporção. Dois critérios
+novos, que teriam barrado aquela série:
+
+1. **Último ponto da série entre 11,8 e 12,2 h** (o painel vai até t = 12 h).
+2. **Cada tempo digitalizado bate com o nominal 0 / 3 / 6 / 9 / 12 h dentro de
+   ±0,2 h.**
+
+Aplicados às cinco portas (série vigente em 2026-09-05):
+
+| Porta | t (h) digitalizados | Últ. ∈ [11,8; 12,2] | \|t−nom\| ≤ 0,2 | Passa ambos |
+|-------|---------------------|:-------------------:|:--------------:|:-----------:|
+| I   | 0,06 · 3,00 · 6,00 · 9,00 · 11,95 | sim | sim | ✅ |
+| II  | 0,05 · 2,97 · 6,00 · 8,98 · 12,08 | sim | sim | ✅ |
+| III | −0,05 · 2,96 · 5,87 · 8,93 · 11,90 | sim | sim | ✅ |
+| IV  | 0,16 · 2,99 · 6,08 · 9,16 · 12,15 | sim | sim | ✅ |
+| V   | −0,06 · 2,99 · 6,03 · 9,01 · 12,06 | sim | sim | ✅ |
+
+Retroativamente, a **Porta I de 04/09** reprovava os dois (último ponto 11,20 h;
+desvio ao nominal 12 h de 0,80 h) — os critérios pegam o erro que motivou o rerun.
+
+**Observação sobre a Porta V.** Pelos dois critérios de eixo x acima, a Porta V
+**passa** — seus tempos estão bem calibrados. Isso não bate com a limitação 2 do
+relatório de aderência ("Porta V: calibração de eixos incorreta; refazer"). Ou a
+pendência da V é de outra natureza (eixo y / outro motivo) e não é capturada por
+estes critérios, ou a rotulação de "eixo incorreto" precisa ser revista. Fica
+registrado para decisão — **não** foi resolvido nesta rodada.
+
 ## Onde salvar
 
 `data/estudos/digitalizado/` no repositório, um CSV por porta, colunas `t_h` e
